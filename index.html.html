@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>第一人稱桌球模擬</title>
+<meta name="claude:search" content="第一人稱 3D 桌球模擬遊戲，有主畫面，可選單人（對電腦）或雙人同機分割畫面模式。球有重力、空氣阻力、旋轉與馬格努斯效應，可用搖桿移動並做出正手拉球、反手平推、切球與殺球，11 分制比賽。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--hud:rgba(10,20,40,.7);--fg:#fff;--acc:#ffb703}
+@media(prefers-color-scheme:dark){:root{--hud:rgba(10,20,40,.75)}}
+html,body{margin:0;height:100%;overflow:hidden;background:#10161f;color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;left:0;right:0;text-align:center;pointer-events:none;padding:0 10px}
+#top{top:calc(env(safe-area-inset-top,0px) + 8px)}
+#sc{display:inline-block;background:var(--hud);border-radius:12px;padding:6px 18px;font-size:20px;font-weight:700}
+#sc small{font-size:12px;font-weight:400;opacity:.8}
+#msg{top:26%;font-size:22px;font-weight:700;text-shadow:0 2px 8px #000;transition:opacity .5s;opacity:0}
+#info{top:calc(env(safe-area-inset-top,0px) + 54px);font-size:13px;color:var(--acc)}
+#hint{bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.8}
+.ang{position:fixed;transform:translateX(-50%);font-size:13px;pointer-events:none;text-shadow:0 1px 4px #000;white-space:nowrap}
+#dv{position:fixed;background:#fff8;display:none;pointer-events:none}
+#mb{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:4;padding:6px 12px;font-size:13px;background:var(--hud);border:1px solid #fff4;border-radius:10px;display:none}
+.ov{position:fixed;inset:0;background:rgba(8,14,26,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;z-index:5}
+.ov h1{margin:0;font-size:32px}.ov h2{margin:0;font-size:26px}.ov p,.ov details{margin:2px 0;font-size:14px;line-height:1.6;max-width:440px}
+.ov summary{cursor:pointer;opacity:.85}.ov details p{text-align:left}
+button{font:inherit;color:#fff;background:#1d6fd8;border:0;border-radius:12px;padding:12px 26px;font-size:18px}
+.ov button{min-width:240px}.ov button.b2{background:#c2331f}.ov button.b3{background:#3a4660}
+.ov .fmt{display:flex;gap:6px;align-items:center;justify-content:center;font-size:14px}.ov .fmt button{min-width:0;padding:6px 12px;font-size:14px;background:#3a4660}.ov .fmt button.on{background:#1d6fd8}
+.joy{position:fixed;display:none;width:120px;height:120px;border-radius:50%;background:var(--hud);border:2px solid #fff4;z-index:3;touch-action:none}
+.joy i{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:#fffc;pointer-events:none}
+@media(pointer:coarse){.joy{display:block}}
+</style></head><body>
+<div class="hud" id="top"><div id="sc"></div></div>
+<div class="hud" id="msg"></div><div class="hud" id="info"></div><div class="hud" id="hint"></div>
+<div class="ang" id="a1"></div><div class="ang" id="a2"></div><div id="dv"></div>
+
+<div class="ov" id="ov"><h1>🏓 桌球模擬</h1><p>第一人稱・高度擬真・11 分制</p>
+<button id="b1">單人模式（對電腦）</button><button class="b2" id="b2">雙人模式（同機分割畫面）</button>
+<div class="fmt">每局：<button data-p="5">5 分</button><button data-p="11" class="on">11 分</button><button data-p="21">21 分</button></div>
+<div class="fmt">賽制：<button data-b="1" class="on">單局</button><button data-b="3">三局兩勝</button><button data-b="5">五局三勝</button></div>
+<details><summary>操作說明</summary>
+<p><b>左搖桿／WASD</b>：移動身體。<b>右搖桿／滑鼠</b>：左右＝球拍位置與落點，上下＝拍面角度。</p>
+<p>往上推（前傾）＝殺球；中間＝正手拉球（球拍在身體右側）或反手平推（左側）；往下拉（後仰）＝切球。球靠近球拍時自動擊球。</p>
+<p>發球：擺好球拍後點一下螢幕（或空白鍵）拋球，球落下時自動擊球發出。</p><p>短球（落在近網處且偏低）會自動用搓球擺短；拉球、切球會帶出側旋，球路微微彎曲；球打到桌邊會出現擦邊球。</p>
+<p><b>雙人模式</b>：手機為分割畫面，各自使用自己那一半的兩支搖桿，點自己的畫面拋球。電腦：玩家1 用 WASD＋滑鼠＋空白鍵；玩家2 用方向鍵移動、IJKL 控制球拍、Enter 拋球。</p></details></div>
+<div class="ov" id="end" style="display:none"><h2 id="endt"></h2><button id="again">再來一局</button><button class="b3" id="home">回主畫面</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const G=9.81,R=0.02,KD=0.11,KM=0.0017,E=0.9,MU=0.25,TY=0.76,TW=0.7625,TL=1.37,NT=0.9125;
+const rnd=(a,b)=>a+Math.random()*(b-a),gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.6,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ST={touch:{n:'搓球',s:-220,pref:3.2,dep:[.15,.45]},loop:{n:'拉球',s:450,pref:9,dep:[.8,1.2]},push:{n:'平推',s:-60,pref:7,dep:[.5,1.1]},chop:{n:'切球',s:-320,pref:4.2,dep:[.7,1.15]},smash:{n:'殺球',s:300,pref:13,dep:[.7,1.2]}};
+const DUR={touch:.3,loop:.42,push:.34,chop:.4,smash:.4},SY={touch:-40,loop:90,chop:-60,push:0,smash:0};
+/* ---------- physics ---------- */
+function step(b,dt){const sp=Math.hypot(b.vx,b.vy,b.vz);
+ const ax=-KD*sp*b.vx+KM*(b.wy*b.vz-b.wz*b.vy),ay=-G-KD*sp*b.vy+KM*(b.wz*b.vx-b.wx*b.vz),az=-KD*sp*b.vz+KM*(b.wx*b.vy-b.wy*b.vx);
+ b.vx+=ax*dt;b.vy+=ay*dt;b.vz+=az*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;const dk=1-.12*dt;b.wx*=dk;b.wy*=dk;b.wz*=dk}
+function tableBounce(b){const vi=-b.vy,ux=b.vx+R*b.wz,uz=b.vz-R*b.wx,um=Math.hypot(ux,uz);
+ if(um>1e-6){const d=Math.min(um/2.5,MU*(1+E)*vi),dx=-ux/um*d,dz=-uz/um*d;b.vx+=dx;b.vz+=dz;b.wx-=1.5/R*dz;b.wz+=1.5/R*dx}
+ b.vy=vi*E}
+function phys(b,dt){const pz=b.z,py=b.y;step(b,dt);let ev=null;
+ if((pz>0)!==(b.z>0)&&Math.abs(b.x)<.9145&&b.y<NT+R&&b.y>TY){b.z=pz;b.vz*=-.12;b.vx*=.4;ev='net'}
+ if(b.vy<0&&b.y<=TY+R&&py>=TY+R-.05&&Math.abs(b.x)<TW+.015&&Math.abs(b.z)<TL+.015){b.y=TY+R;tableBounce(b);ev='table';if(Math.abs(b.x)>TW||Math.abs(b.z)>TL){const h=Math.sin(b.x*977+b.z*613);b.vx+=h*1.2;b.vz+=h*.8;b.vy*=.6+Math.abs(h)*.5;b.edge=1}}
+ else if(b.y<=R&&b.vy<0){b.y=R;b.vy*=-.6;b.vx*=.8;b.vz*=.8;ev='floor'}
+ return ev}
+function sim(p,v,w,sh,two){const b={x:p.x,y:p.y,z:p.z,vx:v[0],vy:v[1],vz:v[2],wx:w[0],wy:w[1],wz:w[2]},bn=[];let ok=true;
+ for(let i=0;i<260;i++){const e=phys(b,.005);if(e==='net'){ok=false;break}
+  if(e==='table'){bn.push({x:b.x,z:b.z});if(bn.length>=(two?2:1))break}if(e==='floor')break}
+ return{bn,ok}}
+function solve(p,s,pref,tg,sh,serve,own,sy){
+ const dx=tg.x-p.x,dz=tg.z-p.z,L=Math.hypot(dx,dz),hx=dx/L,hz=dz/L,w=[s*hz,sy||0,-s*hx];let best=null;
+ const el0=serve?-25:-20,el1=serve?25:50,sps=serve?[2,2.6,3.2,4,5,6.5,8]:[.65,.8,.95,1.1,1.3,1.5,1.8].map(k=>k*pref);
+ for(const sp of sps)for(let el=el0;el<=el1;el+=2){const a=el*Math.PI/180,v=[sp*Math.cos(a)*hx,sp*Math.sin(a),sp*Math.cos(a)*hz];
+  const r=sim(p,v,w,sh,serve);let e=r.ok?0:5;
+  if(serve){const b0=r.bn[0],b1=r.bn[1];e+=b0&&b0.z*sh>0?Math.abs(b0.z-own.z)+Math.abs(b0.x-own.x):4;e+=b1&&b1.z*sh<0?Math.hypot(b1.x-tg.x,b1.z-tg.z):4}
+  else{const b0=r.bn[0];e+=b0&&b0.z*sh<0?Math.hypot(b0.x-tg.x,b0.z-tg.z):4;e+=Math.abs(sp-pref)*.01}
+  if(!best||e<best.e)best={e,v,w}}
+ return best}
+function solveS(p,s,pref,tg,sh,sy){const r=solve(p,s,pref,tg,sh,false,null,sy);if(!sy)return r;const b=sim(p,r.v,r.w,sh,false).bn[0];if(!b)return r;return solve(p,s,pref,{x:tg.x-(b.x-tg.x),z:tg.z-(b.z-tg.z)},sh,false,null,sy)}
+const spinOf=b=>{const vh=Math.hypot(b.vx,b.vz)||1;return b.wx*b.vz/vh-b.wz*b.vx/vh};
+/* ---------- scene ---------- */
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x10161f);sc.fog=new THREE.Fog(0x10161f,9,18);
+const rd=new THREE.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setClearColor(0x10161f);document.body.prepend(rd.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x334455,.85));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(2,5,3);sc.add(dl);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const box=(w,h,d,c,x,y,z,par)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);(par||sc).add(m);return m};
+box(14,.02,16,0x23433a,0,-.01,-1);box(14,3,.1,0x1b2a44,0,1.5,-6);box(14,3,.1,0x1b2a44,0,1.5,6);box(7.2,.75,.05,0x153a7a,0,.37,-5.3);box(7.2,.75,.05,0x153a7a,0,.37,5.3);box(.05,.75,10.6,0x153a7a,-3.6,.37,0);box(.05,.75,10.6,0x153a7a,3.6,.37,0);
+box(1.525,.03,2.74,0x1d4f9a,0,.745,0);box(.012,.002,2.74,0xffffff,0,.7615,0);
+[-1,1].forEach(s=>{box(.02,.002,2.74,0xffffff,s*.7525,.7615,0);box(1.525,.002,.02,0xffffff,0,.7615,s*1.35);[-1,1].forEach(t=>box(.05,.73,.05,0x222831,s*.68,.365,t*1.2))});
+const net=box(1.83,.1525,.004,0xeeeeee,0,.8362,0);net.material.transparent=true;net.material.opacity=.55;box(1.83,.012,.006,0xffffff,0,.9065,0);
+const bm=new THREE.Mesh(new THREE.SphereGeometry(.024,16,12),new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x333333}));sc.add(bm);
+const shd=new THREE.Mesh(new THREE.CircleGeometry(.03,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35}));shd.rotation.x=-Math.PI/2;sc.add(shd);
+/* 場館：廣告板、牆、天花板、燈、觀眾席 */
+const bnTex=(t,bg,fg)=>{const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,512,64);x.fillStyle=fg;x.font='bold 34px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,256,34);return new THREE.CanvasTexture(c)};
+const BN=[['PING PONG OPEN','#0b3d91','#fff'],['桌球錦標賽','#b3202a','#fff'],['SPIN MASTER','#0f6b3a','#fff'],['聯賽冠名贊助','#f2b705','#111']];
+const bnM=BN.map(b=>new THREE.MeshBasicMaterial({map:bnTex(...b)}));
+const bnP=(i,x,z,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.4),bnM[i%4]);m.position.set(x,.37,z);m.rotation.y=ry;sc.add(m)};
+[-1,1].forEach(s=>{for(let i=0;i<4;i++)bnP(i+(s>0?2:0),s*3.57,-3.6+i*2.4,-s*Math.PI/2)});
+[-2.4,0,2.4].forEach((x,i)=>{bnP(i,x,-5.27,0);bnP(i+1,x,5.27,Math.PI)});
+box(.1,3,16,0x1b2a44,-7,1.5,0);box(.1,3,16,0x1b2a44,7,1.5,0);box(14,.1,16,0x0d1118,0,3.05,0);box(7.4,.005,11.4,0x1f5e8c,0,.003,0);
+const lpM=new THREE.MeshBasicMaterial({color:0xfff6d8});for(let i=-1;i<=1;i++)for(let j=-2;j<=2;j++){const m=new THREE.Mesh(new THREE.BoxGeometry(1.6,.03,.5),lpM);m.position.set(i*3.4,2.98,j*2.6);sc.add(m)}
+const crowd=[],cd=new THREE.Object3D(),pcol=[0xe74c3c,0x3498db,0xf1c40f,0x2ecc71,0x9b59b6,0xecf0f1,0xe67e22];let crowdE=0;
+[-1,1].forEach(s=>{for(let r=0;r<3;r++){const x=s*(4.2+r*.9),h=.4*(r+1);box(.9,h,10,0x2a3347,x,h/2,0);for(let k=0;k<12;k++)crowd.push({x,y:h,z:-5+k*.9+(r%2)*.4,ph:Math.random()*6.28})}});
+const bodyM=new THREE.InstancedMesh(new THREE.BoxGeometry(.38,.5,.28),new THREE.MeshLambertMaterial({color:0xffffff}),crowd.length),headM=new THREE.InstancedMesh(new THREE.SphereGeometry(.11,8,6),M(0xe0b090),crowd.length);
+bodyM.frustumCulled=false;headM.frustumCulled=false;crowd.forEach((c,i)=>bodyM.setColorAt(i,new THREE.Color(pcol[Math.random()*pcol.length|0])));sc.add(bodyM);sc.add(headM);
+function crowdUpd(t){crowdE*=.985;crowd.forEach((c,i)=>{const b=crowdE*Math.abs(Math.sin(t*.012+c.ph))*.15;cd.position.set(c.x,c.y+.3+b,c.z);cd.updateMatrix();bodyM.setMatrixAt(i,cd.matrix);cd.position.y=c.y+.68+b;cd.updateMatrix();headM.setMatrixAt(i,cd.matrix)});bodyM.instanceMatrix.needsUpdate=true;headM.instanceMatrix.needsUpdate=true}
+function mkRacket(){const g=new THREE.Group(),fl=new THREE.Group();g.add(fl);g.userData.fl=fl;
+ const mk=(c,z)=>{const r=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.012,28),M(c));r.rotation.x=Math.PI/2;r.position.z=z;fl.add(r)};mk(0xd01f2a,.006);mk(0x15151a,-.006);
+ box(.028,.1,.02,0xc8a165,0,-.14,0,g);const arm=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.6,10),M(0xe0b090));arm.rotation.x=Math.PI/2-.35;arm.position.set(0,-.24,.3);g.add(arm);g.rotation.z=1.35;return g}
+function mkFig(c,L){const g=new THREE.Group();box(.42,.7,.22,c,0,1,0,g);box(.34,.75,.2,0x1a1f2b,0,.37,0,g);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.12,14,10),M(0xe0b090));hd.position.y=1.5;g.add(hd);
+ const ar=new THREE.Group();ar.position.set(-.25,1.25,0);g.add(ar);
+ const a=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.55,8),M(0xe0b090));a.rotation.x=Math.PI/2;a.position.z=.27;ar.add(a);
+ const r=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.012,24),M(0x111111));r.rotation.x=Math.PI/2;r.position.z=.6;ar.add(r);
+ g.userData.arm=ar;g.traverse(o=>o.layers.set(L));sc.add(g);return g}
+const figA=mkFig(0xc23b22,2),figP=mkFig(0x2563eb,1);figP.rotation.y=Math.PI;figP.visible=false;
+function mkPlayer(id,sh,L){const rg=new THREE.Group();rg.rotation.y=sh<0?Math.PI:0;const rk=mkRacket();rg.add(rk);rg.traverse(o=>o.layers.set(L));sc.add(rg);
+ const cam=new THREE.PerspectiveCamera(68,1,.05,40);cam.layers.enable(L);cam.layers.enable(sh>0?2:1);
+ return{id,sh,human:true,x:0,z:1.85,pv:{x:0,z:0},mx:.5,my:.55,jx:0,jy:0,fa:0,bh:false,bf:0,sw:null,aPD:9,rt:0,ry:0,ro:{x:0,y:0,z:0,t:0,ry:0},rk,rg,rkp:{x:0,y:.95,z:1.35},hx:0,hy:.65,hz:-1.2,cam,touch:false,lt:0,angEl:null}}
+const PL=[mkPlayer('P',1,3),mkPlayer('A',-1,4)];PL[0].angEl=$('a1');PL[1].angEl=$('a2');
+/* ---------- state ---------- */
+const ball={x:0,y:1,z:1.5,vx:0,vy:0,vz:0,wx:0,wy:0,wz:0},ai={x:0,sw:0,cool:0,react:0};
+let S={st:'serve',first:'P',server:'P',score:{P:0,A:0},hitter:'P',sb:{P:0,A:0},sf:false,toss:false,timer:0,games:{P:0,A:0}},cfg={pts:11,bo:1},flip=false,mode=1,started=false,ac,mt,keys={},panes=[],vp=[],joyEls=[];
+const opp=s=>s==='P'?'A':'P',srvP=()=>S.server==='P'?PL[0]:PL[1],aimX=p=>cl((p.mx-.5)*1.6,-.65,.65),autoType=(p,lb)=>p.fa<-.4?'smash':(lb&&lb.z<1.2&&lb.y<.95)?'touch':p.fa>.2?'chop':p.bh?'push':'loop';
+const nm=id=>mode===1?(id==='P'?'你':'電腦'):(id==='P'?'玩家1':'玩家2');
+const incoming=p=>S.st==='rally'&&S.hitter===opp(p.id)&&S.sb[p.id]>=1;
+const toL=p=>({x:ball.x*p.sh,y:ball.y,z:ball.z*p.sh,vx:ball.vx*p.sh,vy:ball.vy,vz:ball.vz*p.sh,wx:ball.wx*p.sh,wy:ball.wy,wz:ball.wz*p.sh});
+let nbuf;
+function nz(dur,fq,q,vol,ty,delay){const s=ac.createBufferSource();s.buffer=nbuf;const f=ac.createBiquadFilter();f.type=ty||'bandpass';f.frequency.value=fq;f.Q.value=q;const g=ac.createGain(),t0=ac.currentTime+(delay||0);g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);s.connect(f);f.connect(g);g.connect(ac.destination);s.start(t0);s.stop(t0+dur)}
+function tn(fq,dur,vol,ty,f2){const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime;o.type=ty||'sine';o.frequency.setValueAtTime(fq,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);o.connect(g);g.connect(ac.destination);o.start(t0);o.stop(t0+dur)}
+function snd(f,d,t){if(!ac||!nbuf)return;try{const sp=Math.hypot(ball.vx,ball.vy,ball.vz);
+ if(t==='square'){if(f<400){nz(.03,6000,3,.2);tn(2200,.02,.1)}else{const k=cl(sp/14,.15,1);nz(.05,2500+k*2500,1.2,.2+.3*k);tn(900+k*700,.045,.1+.1*k,'triangle')}}
+ else if(t==='triangle'){crowdE=1;nz(.9,1800,.6,.1);for(let i=0;i<6;i++)nz(.22,1400+Math.random()*1600,.8,.07,'bandpass',i*.12)}
+ else if(f===420){const k=cl(sp/10,.2,1);tn(1500,.03,.08+.1*k,'sine',900);nz(.02,4500,2,.05+.06*k)}
+ else if(f===200)nz(.08,300,1,.15,'lowpass')}catch(e){}}
+function say(t,ms){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(mt);if(ms)mt=setTimeout(()=>m.style.opacity=0,ms)}
+function hudScore(){$('sc').innerHTML=`${nm('P')} ${S.score.P} : ${S.score.A} ${nm('A')} <small>發球：${nm(S.server)}${cfg.bo>1?`｜局數 ${S.games.P}-${S.games.A}`:''}</small>`}
+const info=(n,b)=>{$('info').textContent=`${n}　球速 ${(Math.hypot(b.vx,b.vy,b.vz)*3.6).toFixed(0)} km/h　旋轉 ${(Math.hypot(b.wx,b.wz)/6.28).toFixed(0)} 轉/秒`};
+function resetServe(){S.st='serve';S.hitter=S.server;S.sb={P:0,A:0};S.sf=false;S.toss=false;PL.forEach(p=>p.sw=null);const h=srvP().human&&(S.server==='P'||mode===2);S.timer=h?8:1.2;hudScore();
+ if(h)say(mode===1?'輪到你發球：用右搖桿擺好球拍與角度，點一下螢幕（或按空白）拋球，球落下時用球拍接球發出':nm(S.server)+' 發球：擺好球拍，點自己的畫面（空白／Enter）拋球',0);else say('電腦發球…',1200)}
+function restBall(){const h=srvP();ball.vx=ball.vy=ball.vz=ball.wx=ball.wy=ball.wz=0;ball.y=1;
+ if(h.human){ball.x=h.sh*h.rkp.x;ball.z=h.sh*Math.max(h.z-.5,1.45)}else{ball.x=ai.x;ball.z=-1.5}}
+function toss(p){if(!started||S.st!=='serve'||S.toss||p!==srvP()||!p.human)return;S.toss=true;ball.vy=2.3;p.aPD=9;$('msg').style.opacity=0}
+function doServe(who,type,sg){const p=who==='P'?PL[0]:PL[1],sh=p.sh,t=ST[type],q={x:ball.x,y:ball.y,z:ball.z};
+ const ax=(p.human?aimX(p)*sh:rnd(-.6,.6))+(sg?gauss()*sg:0),d=type==='smash'?rnd(1,1.2):type==='chop'?rnd(.35,.6):rnd(.6,.95),tz=-sh*d;
+ const fr=(q.z-sh*.85)/(q.z-tz),own={x:q.x+(ax-q.x)*fr,z:sh*.85},r=solve(q,(type==='loop'?150:t.s)-(p.human?p.fa*120:0),0,{x:ax,z:tz},sh,true,own);
+ [ball.vx,ball.vy,ball.vz]=r.v;[ball.wx,ball.wy,ball.wz]=r.w;S.st='rally';S.hitter=who;S.sf=true;S.sb={P:0,A:0};ai.react=who==='P'?.25:0;
+ if(!p.human)ai.sw=.32;snd(900,.05,'square');$('msg').style.opacity=0;info(nm(who)+t.n+'發球',ball)}
+function endPoint(w,txt){crowdE=1;S.st='point';S.timer=1.9;S.score[w]++;hudScore();say(nm(w)+'得分！'+txt,1800);snd(660,.25,'triangle')}
+function nextPoint(){const{P,A}=S.score,N=cfg.pts;if((P>=N||A>=N)&&Math.abs(P-A)>=2){const w=P>A?'P':'A';S.games[w]++;
+  if(S.games[w]>=(cfg.bo+1)/2){S.st='over';$('endt').textContent=(mode===1?(w==='P'?'🎉 你贏了！':'電腦獲勝'):'玩家'+(w==='P'?1:2)+' 獲勝！')+(cfg.bo>1?`（局數 ${S.games.P}-${S.games.A}）`:'');$('end').style.display='flex';return}
+  S.score={P:0,A:0};S.first=opp(S.first);S.server=S.first;resetServe();$('info').textContent=`${nm(w)}贏下這一局，局數 ${S.games.P}-${S.games.A}`;return}
+ const t=P+A,per=N===21?5:2,dm=2*(N-1),k=(t>=dm?t:Math.floor(t/per))%2;S.server=k===0?S.first:opp(S.first);resetServe()}
+function onTable(){const side=ball.z>0?'P':'A';if(ball.edge){ball.edge=0;say('擦邊球！',900);snd(300,.05,'square')}else snd(420,.04);
+ if(S.sf){if(side===S.hitter){S.sf=false;S.sb[side]++}else endPoint(opp(S.hitter),'（發球失誤）');return}
+ if(side===S.hitter)return endPoint(opp(S.hitter),'（對方球落在自己台面）');
+ S.sb[side]++;if(S.sb[side]>=2)endPoint(S.hitter,'（對方沒接到）')}
+function onFloor(){if(S.sf)return endPoint(opp(S.hitter),'（發球失誤）');const o=opp(S.hitter);
+ if(S.sb[o]>=1)endPoint(S.hitter,'（對方沒接到）');else endPoint(o,'（對方出界或掛網）')}
+/* ---------- racket ---------- */
+const KF={
+ loop:[{x:.3,y:-.3,z:.25,t:-.2,ry:-.45},{x:.05,y:-.06,z:-.1,t:-.25,ry:0},{x:-.32,y:.3,z:-.32,t:-.1,ry:.5}],
+ touch:[{x:.12,y:.02,z:.12,t:.35,ry:-.15},{x:.03,y:-.02,z:-.05,t:.4,ry:0},{x:-.05,y:-.1,z:-.14,t:.4,ry:.1}],
+ push:[{x:.22,y:-.05,z:.18,t:.05,ry:-.3},{x:.05,y:0,z:-.1,t:.05,ry:0},{x:-.1,y:.08,z:-.28,t:.05,ry:.25}],
+ chop:[{x:.25,y:.3,z:.2,t:.15,ry:-.35},{x:.05,y:.02,z:-.1,t:.15,ry:0},{x:-.12,y:-.22,z:-.3,t:.2,ry:.25}],
+ smash:[{x:.3,y:.42,z:.28,t:-.1,ry:-.5},{x:.05,y:.1,z:-.12,t:-.25,ry:0},{x:-.3,y:-.3,z:-.28,t:-.4,ry:.5}]};
+function pose(type,u,sg=1){const K=KF[type],uu=cl(u,0,1),a=uu<.4?K[0]:K[1],c=uu<.4?K[1]:K[2],q=uu<.4?uu/.4:(uu-.4)/.6,s=q*q*(3-2*q),r={};
+ for(const k in a)r[k]=a[k]+(c[k]-a[k])*s;r.x*=sg;r.ry*=sg;return r}
+function setFa(p,v){p.fa=cl(Math.abs(v)<.1?0:v,-1,1);const f=p.fa;p.angEl.textContent=(p.bh?'反手':'正手')+ST[autoType(p)].n+'｜拍面：'+(f<-.05?'前傾 '+Math.round(-f*100)+'%':f>.05?'後仰 '+Math.round(f*100)+'%':'垂直')}
+function movePl(p,dt){const k=keys,m1=mode===1;let ix,iz;
+ if(p===PL[0]){ix=(k.KeyD||(m1&&k.ArrowRight)?1:0)-(k.KeyA||(m1&&k.ArrowLeft)?1:0);iz=(k.KeyS||(m1&&k.ArrowDown)?1:0)-(k.KeyW||(m1&&k.ArrowUp)?1:0)}
+ else{ix=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0);iz=(k.ArrowDown?1:0)-(k.ArrowUp?1:0);
+  if(!p.touch){const kx=(k.KeyL?1:0)-(k.KeyJ?1:0),ky=(k.KeyK?1:0)-(k.KeyI?1:0),f=Math.min(1,dt*10);p.mx+=(.5+kx*.5-p.mx)*f;p.my+=(.55+ky*.45-p.my)*f}}
+ ix=cl(ix+p.jx,-1,1);iz=cl(iz+p.jy,-1,1);const f=Math.min(1,dt*12);p.pv.x+=(ix*3.4-p.pv.x)*f;p.pv.z+=(iz*3-p.pv.z)*f;p.x=cl(p.x+p.pv.x*dt,-2.4,2.4);p.z=cl(p.z+p.pv.z*dt,1.5,3.6)}
+function updRacket(p,dt){const lb=toL(p),nf=cl((p.my-.55)/.45,-1,1);if(Math.abs(nf-p.fa)>.02||(Math.abs(nf)<.1&&p.fa!==0))setFa(p,nf);
+ const tg={x:p.x+(p.mx-.5)*1.5,y:.95,z:p.z-.5};
+ if(incoming(p)&&lb.z>p.z-2.2){const dx=lb.x-tg.x,m=Math.abs(dx);if(m<.8)tg.x+=dx*(.6*(1-m/.8)+.3);tg.y=cl(lb.y,.55,1.45);tg.z=cl(lb.z,p.z-1.5,p.z-.15)}
+ else if(S.st==='serve'&&srvP()===p){tg.z=cl(lb.z,p.z-1.5,p.z-.15);if(S.toss)tg.x+=(lb.x-tg.x)*.8}
+ const f=Math.min(1,dt*(incoming(p)?26:14)),r=p.rkp;r.x+=(tg.x-r.x)*f;r.y+=(tg.y-r.y)*f;r.z+=(tg.z-r.z)*f;
+ if(!p.sw){const v=r.x-p.x;if(!p.bh&&v<-.03){p.bh=true;setFa(p,p.fa)}else if(p.bh&&v>.03){p.bh=false;setFa(p,p.fa)}}}
+function playerHit(p,type,d,u,lb){const t=ST[type],q=cl(1-d/.5,0,1),tm=1-Math.abs(u-.5)/.5,sIn=spinOf(lb);
+ let sg=.05+.25*(1-q)+.12*(1-tm)+(p.bh?.04:0);if(type==='smash'&&sIn<-150)sg+=.1;if(type==='chop'||type==='touch')sg*=.6;sg+=Math.abs(lb.wy)*.0008;if(type==='smash'&&lb.y<.95)sg+=(.95-lb.y)*1.2;
+ const tg={x:aimX(p)+gauss()*sg,z:-(rnd(t.dep[0],t.dep[1])+gauss()*sg)},pf=t.pref*(type==='smash'?.85+.3*q:1)*(p.bh?.92:1);
+ const r=solveS({x:lb.x,y:lb.y,z:lb.z},t.s-p.fa*120,pf,tg,1,SY[type]*(p.bh?1:-1)),s=p.sh;
+ ball.vx=r.v[0]*s;ball.vy=r.v[1];ball.vz=r.v[2]*s;ball.wx=r.w[0]*s;ball.wy=r.w[1];ball.wz=r.w[2]*s;
+ S.hitter=p.id;S.sb={P:0,A:0};ai.react=.22;snd(type==='smash'?1200:850,.06,'square');info(nm(p.id)+t.n,ball)}
+function aiHit(){const sIn=spinOf(ball),y=ball.y,r=Math.random();let type;
+ if(y>.95&&r<.55)type='smash';else if(sIn<-120)type=r<.45?'chop':r<.75?'loop':'push';else type=r<.4?'loop':r<.7?'push':'chop';
+ const t=ST[type],sg=.11+(type==='smash'?.08:0)+Math.abs(ball.x-ai.x)*.2+Math.hypot(ball.vx,ball.vy,ball.vz)*.004+Math.abs(sIn)*.00015,tx=PL[0].x>0?rnd(-.65,.25):rnd(-.25,.65);
+ const rs=solveS({x:ball.x,y:ball.y,z:ball.z},t.s,type==='smash'?11:t.pref,{x:tx+gauss()*sg,z:rnd(t.dep[0],t.dep[1])+gauss()*sg},-1,type==='loop'?rnd(-90,90):0);
+ [ball.vx,ball.vy,ball.vz]=rs.v;[ball.wx,ball.wy,ball.wz]=rs.w;S.hitter='A';S.sb={P:0,A:0};ai.sw=.32;ai.cool=.5;snd(800,.06,'square');info('電腦'+t.n,ball)}
+/* ---------- update ---------- */
+function update(dt){const hs=PL.filter(p=>p.human);
+ for(const p of hs){movePl(p,dt);updRacket(p,dt)}
+ if(S.st==='serve'){const sp=srvP();
+  if(!sp.human){restBall();S.timer-=dt;if(S.timer<=0)doServe('A',['push','chop','smash'][Math.random()*3|0])}
+  else if(!S.toss){restBall();S.timer-=dt;if(S.timer<=0)toss(sp)}
+  else{const n=Math.ceil(dt/.004);for(let i=0;i<n;i++){if(phys(ball,dt/n)==='floor'){endPoint(opp(sp.id),'（發球落空）');break}}
+   if(S.st==='serve'&&ball.vy<0){const lb=toL(sp),b=sp.rkp,h=Math.hypot(lb.x-b.x,lb.z-b.z),ty=autoType(sp);
+    if(h<.55&&lb.y<=b.y+.12&&lb.y>b.y-.4){sp.sw={type:ty,t:.4*DUR[ty],dur:DUR[ty],hit:true};doServe(sp.id,ty,.03+.12*h/.55)}}}}
+ if(S.st==='rally'||S.st==='point'){const n=Math.ceil(dt/.004);for(let i=0;i<n;i++){const e=phys(ball,dt/n);
+  if(S.st==='rally'){if(e==='table')onTable();else if(e==='floor')onFloor();else if(e==='net')snd(200,.05)}if(S.st!=='rally'&&S.st!=='point')break}}
+ if(S.st==='point'){S.timer-=dt;if(S.timer<=0)nextPoint()}
+ for(const p of hs){if(p.sw){p.sw.t+=dt;if(p.sw.t/p.sw.dur>=1)p.sw=null}
+  if(!p.sw&&incoming(p)){const lb=toL(p),ty=autoType(p,lb),b=p.rkp,o=pose(ty,.5),d=Math.hypot(lb.x-b.x,lb.y-(b.y+o.y),lb.z-b.z);
+   if(d<.5&&(d<.1||d>p.aPD)){p.sw={type:ty,t:.4*DUR[ty],dur:DUR[ty],hit:true};playerHit(p,ty,d*.9,.5,lb);p.aPD=9}else p.aPD=d}else p.aPD=9}
+ if(!PL[1].human){const act=S.st==='rally'&&S.hitter==='P';let tx=0;ai.react-=dt;if(act&&ai.react<=0)tx=cl(ball.x+ball.vx*.12,-2.2,2.2);else if(act)tx=ai.x;
+  ai.x+=cl(tx-ai.x,-2.6*dt,2.6*dt);ai.cool-=dt;ai.sw=Math.max(0,ai.sw-dt);
+  if(act&&S.sb.A>=1&&ball.vz<0&&ball.z<-1.45&&ball.z>-2.7&&Math.abs(ball.x-ai.x)<.55&&ai.cool<=0)aiHit()}}
+/* ---------- render ---------- */
+function racketR(p,t){const dtr=Math.min((t-(p.lt||t))/1000,.05);p.lt=t;const b=p.rkp,ro=p.ro,sg=p.bh?-1:1,inc=incoming(p)||(S.st==='serve'&&S.toss&&srvP()===p),tg={x:0,y:0,z:0,t:0,ry:0};let rate=10;
+ p.rt+=((.08+p.fa*.55)-p.rt)*.15;
+ if(p.sw){const u=p.sw.t/p.sw.dur,f=u>.8?(1-u)/.2:1,q=pose(p.sw.type,u,sg);for(const k in q)tg[k]=q[k]*f;rate=30}
+ else if(inc){const lb=toL(p),q=pose(autoType(p),0,sg),bw=cl((1.7-Math.hypot(lb.x-b.x,lb.y-b.y,lb.z-b.z))/1.2,0,1);for(const k in q)tg[k]=q[k]*bw;rate=14}
+ const kk=Math.min(1,dtr*rate);for(const k in tg)ro[k]+=(tg[k]-ro[k])*kk;
+ p.ry+=(-aimX(p)*.6-p.ry)*.2;p.bf+=((p.bh?1:0)-p.bf)*.25;const rk=p.rk;
+ rk.position.set(b.x+ro.x,b.y+ro.y,b.z+ro.z);rk.rotation.x=p.rt+ro.t+Math.sin(t*.002)*.02;rk.rotation.y=p.ry+ro.ry;rk.rotation.z=1.35-p.bf*.6;rk.userData.fl.rotation.y=p.bf*Math.PI}
+function camP(p,t){const lb=toL(p),trk=S.st==='rally'||(S.st==='serve'&&S.toss);
+ p.hx+=((trk?cl(lb.x*.7,p.x-1.2,p.x+1.2):p.x*.7)-p.hx)*.08;p.hy+=((trk?Math.max(lb.y-.15,.45):.65)-p.hy)*.08;p.hz+=((trk?Math.min(lb.z-.8,p.z-1.5):-1.2)-p.hz)*.08;
+ const s=p.sh;p.cam.position.set(s*p.x,1.35+Math.sin(t*.0021)*.004,s*p.z);p.cam.up.set(0,flip&&p===PL[1]?-1:1,0);p.cam.lookAt(s*p.hx,p.hy,s*p.hz)}
+const armR=(g,u)=>{g.userData.arm.rotation.x=u<0?.4:.4-1.2*Math.sin(Math.PI*u)};
+function render(t){crowdUpd(t);
+ bm.position.set(ball.x,ball.y,ball.z);const ov=Math.abs(ball.x)<TW&&Math.abs(ball.z)<TL;
+ shd.position.set(ball.x,(ov?TY:0)+.003,ball.z);shd.material.opacity=Math.max(.05,.4-(ball.y-(ov?TY:0))*.25);
+ if(mode===1){figA.position.set(ai.x,0,-2.4);armR(figA,ai.sw>0?1-ai.sw/.32:-1)}
+ else{const q=PL[1],w=PL[0];figA.position.set(-q.x,0,-q.z);armR(figA,q.sw?q.sw.t/q.sw.dur:-1);figP.position.set(w.x,0,w.z+.3);armR(figP,w.sw?w.sw.t/w.sw.dur:-1)}
+ figP.visible=mode===2;PL[1].rg.visible=PL[1].human;
+ rd.setScissorTest(false);rd.clear();rd.setScissorTest(true);
+ PL.filter(p=>p.human).forEach((p,i)=>{const v=vp[i];if(!v)return;camP(p,t);racketR(p,t);
+  rd.setViewport(v.x,v.y,v.w,v.h);rd.setScissor(v.x,v.y,v.w,v.h);p.cam.aspect=v.w/v.h;p.cam.fov=v.w<v.h?80:68;p.cam.updateProjectionMatrix();rd.render(sc,p.cam)})}
+function layout(){const W=innerWidth,H=innerHeight;flip=mode===2&&W<H;rd.setSize(W,H);
+ panes=mode===1?[{l:0,t:0,w:W,h:H}]:(W>=H?[{l:0,t:0,w:W/2,h:H},{l:W/2,t:0,w:W/2,h:H}]:[{l:0,t:H/2,w:W,h:H/2},{l:0,t:0,w:W,h:H/2}]);
+ vp=panes.map(p=>({x:p.l,y:H-p.t-p.h,w:p.w,h:p.h}));
+ const dv=$('dv');if(mode===2){dv.style.display='block';if(W>=H){dv.style.cssText='display:block;left:'+(W/2-1)+'px;top:0;width:2px;height:100%'}else dv.style.cssText='display:block;left:0;top:'+(H/2-1)+'px;width:100%;height:2px'}else dv.style.display='none';
+ PL.forEach((p,i)=>{const pn=panes[i];if(!pn||!p.human)return;p.angEl.style.left=(pn.l+pn.w/2)+'px';const fl=flip&&i===1;p.angEl.style.top=(fl?pn.t+pn.h-60:pn.t+(mode===1?76:44))+'px';p.angEl.style.transform=fl?'translateX(-50%) rotate(180deg)':'translateX(-50%)'});
+ joyEls.forEach((pr,i)=>{const pn=panes[i];if(!pn)return;const fl=flip&&i===1;pr[fl?1:0].style.left=(pn.l+14)+'px';pr[fl?0:1].style.left=(pn.l+pn.w-134)+'px';pr.forEach(e=>e.style.top=(fl?pn.t+14:pn.t+pn.h-150)+'px')})}
+addEventListener('resize',layout);
+let last=performance.now();
+(function loop(t){const dt=Math.min((t-last)/1000,.033);last=t;if(started){update(dt);render(t)}requestAnimationFrame(loop)})(last);
+/* ---------- input ---------- */
+function mkJoy(p,kind){const el=document.createElement('div');el.className='joy';el.innerHTML='<i></i>';document.body.appendChild(el);const kn=el.firstChild;let pid=null;
+ const f=(x,y)=>{if(flip&&p===PL[1]){x=-x;y=-y}if(kind==='l'){p.jx=x;p.jy=y}else{p.mx=.5+x*.5;p.my=.55+y*.45}};
+ const mv=e=>{const r=el.getBoundingClientRect(),h=r.width/2;let dx=(e.clientX-r.left-h)/h,dy=(e.clientY-r.top-h)/h;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}kn.style.transform=`translate(${dx*36}px,${dy*36}px)`;f(dx,dy)};
+ el.addEventListener('pointerdown',e=>{pid=e.pointerId;el.setPointerCapture(pid);if(kind==='r')p.touch=true;mv(e);e.stopPropagation()});
+ el.addEventListener('pointermove',e=>{if(e.pointerId===pid)mv(e)});
+ const up=e=>{if(e.pointerId!==pid)return;pid=null;kn.style.transform='';f(0,0);if(kind==='r')p.touch=false};
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);return el}
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){toss(PL[0]);e.preventDefault()}else if(e.code==='Enter')toss(PL[1]);if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){PL[0].mx=e.clientX/innerWidth;PL[0].my=e.clientY/innerHeight}});
+addEventListener('pointerdown',e=>{if(!started||e.target.closest('#ov,#end,#mb'))return;
+ const i=panes.findIndex(p=>e.clientX>=p.l&&e.clientX<=p.l+p.w&&e.clientY>=p.t&&e.clientY<=p.t+p.h);if(i<0)return;
+ toss(mode===1||e.pointerType==='mouse'?PL[0]:PL[i])});
+addEventListener('contextmenu',e=>e.preventDefault());
+function startGame(m){mode=m;PL[1].human=m===2;try{ac=new(window.AudioContext||window.webkitAudioContext)();nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);{const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const a=ac.createBufferSource();a.buffer=nbuf;a.loop=true;const lf=ac.createBiquadFilter();lf.type='lowpass';lf.frequency.value=450;const ag=ac.createGain();ag.gain.value=.03;a.connect(lf);lf.connect(ag);ag.connect(ac.destination);a.start()}catch(e){}
+ $('ov').style.display='none';
+ joyEls.forEach(pr=>pr.forEach(e=>e.remove()));joyEls=[];PL.filter(p=>p.human).forEach(p=>joyEls.push([mkJoy(p,'l'),mkJoy(p,'r')]));
+ $('a2').style.display=m===2?'block':'none';setFa(PL[0],0);if(m===2)setFa(PL[1],0);
+ $('hint').textContent=m===1?'左搖桿/WASD 移動｜右搖桿/滑鼠：左右=落點、上下=拍面角度（上殺球、中正手拉球/反手平推、下切球）':'玩家1：WASD、滑鼠、空白鍵｜玩家2：方向鍵、IJKL、Enter（手機：各用自己那一半的搖桿）';
+ layout();started=true;resetServe()}
+$('b1').onclick=()=>startGame(1);$('b2').onclick=()=>startGame(2);
+document.querySelectorAll('.fmt button').forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');if(b.dataset.p)cfg.pts=+b.dataset.p;else cfg.bo=+b.dataset.b});
+$('home').onclick=()=>location.reload();
+$('again').onclick=()=>{S.games={P:0,A:0};S.score={P:0,A:0};S.server=S.first='P';$('end').style.display='none';resetServe()};
+hudScore();
+</script></body></html>
